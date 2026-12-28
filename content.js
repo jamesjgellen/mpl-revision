@@ -1,4 +1,4 @@
-// All lesson content. In every "mc" question the first option is the right one; the app shuffles them.
+// Topic 1 lessons. Fees are in fees.js, the rest in future.js. In every "mc" question the first option is the right one; the app shuffles them.
 // Question ids are how progress is remembered: never rename or reuse one.
 const box = (x, y, w, h, t, fill = '#fff', col = '#000', size = 13) =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="#000" stroke-width="3"/>` +
@@ -89,8 +89,8 @@ const TOPICS = [
       { id: '1.6f', t: 'mc', q: 'Which sentence would earn the most credit?', o: ['Protecting the title alone leaves risky work open to anyone', 'ARB and RIBA are both very important to architects and the public', 'ARB was formed in 1997 and RIBA in 1834', 'RIBA is better because it has more services'], why: 'It makes a point you can argue and back up. The others list facts or give an opinion with no reason.' }
     ] }
   ] },
-  { k: 3, name: 'Fees', lessons: ['Income − expenses = profit', 'Four ways to charge', 'Fee calculations', 'Price the hours', 'Agree it in writing', 'Working for nothing', 'Tiny fee, huge claim'].map((title, i) => ({ id: '3.' + (i + 1), title })) },
-  { k: 2, name: 'Next 15 years', lessons: ['The 16 challenges', 'Climate and housing', 'AI and safety', 'Money, education, role'].map((title, i) => ({ id: '2.' + (i + 1), title })) },
-  { k: 4, name: 'Live project', lessons: ['What you did', 'What went wrong', 'Linking it up'].map((title, i) => ({ id: '4.' + (i + 1), title })) }
+  { k: 3, name: 'Fees', lessons: [] },
+  { k: 2, name: 'Next 15 years', lessons: [] },
+  { k: 4, name: 'Live project', lessons: [] }
 ];
 if (typeof module !== 'undefined') module.exports = { TOPICS, DIAGRAMS };

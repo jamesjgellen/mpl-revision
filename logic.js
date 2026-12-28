@@ -41,6 +41,12 @@ const Logic = (() => {
     return { rows, rate, pace: !L ? 'done' : start > LEARN_BY ? 'late' : rate <= 1.35 ? 'on' : rate <= 2.2 ? 'full' : 'tight' };
   }
 
+  // Writing jobs keep their date. Missed ones move to the next free day, never past the last day.
+  function writing(tasks, now, doneToday) {
+    let from = doneToday ? add(now, 1) : now;
+    return tasks.map(([d, ...rest]) => { d = d > from ? d : from; if (d > END) d = END; from = add(d, 1); return [d, ...rest] });
+  }
+
   const level = p => { let n = 1; while (p >= 40 * n * (n + 1)) n++; return { n, from: 40 * n * (n - 1), to: 40 * n * (n + 1) } };
   const clean = s => String(s).toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/^(the|a|an) /, '').trim().replace(/\s+/g, ' ');
   function near(a, b) { // allows one typo in longer words
@@ -53,6 +59,6 @@ const Logic = (() => {
   }
   const typed = (s, answers) => answers.some(a => near(clean(s), clean(a)));
   const number = s => { const m = String(s).replace(/[£,\s]/g, ''); return /^-?\d+(\.\d+)?$/.test(m) ? Number(m) : NaN };
-  return { LEARN_BY, END, add, diff, today, streak, grade, weak, strength, plan, level, typed, number };
+  return { LEARN_BY, END, add, diff, today, streak, grade, weak, strength, plan, writing, level, typed, number };
 })();
 if (typeof module !== 'undefined') module.exports = Logic;

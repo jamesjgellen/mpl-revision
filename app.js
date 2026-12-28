@@ -3,10 +3,10 @@ const L = Logic, KEY = 'mpl-revision', app = document.getElementById('app');
 const LESSONS = TOPICS.flatMap(t => t.lessons.map(l => ({ ...l, k: t.k })));
 const qs = l => (l.steps || []).filter(s => s.id), ALL = {};
 LESSONS.forEach(l => qs(l).forEach(q => ALL[q.id] = q));
-const fresh = () => ({ v: 1, pts: 0, days: {}, items: {}, done: {}, tests: {} });
+const fresh = () => ({ v: 1, pts: 0, days: {}, items: {}, done: {}, tests: {}, live: {}, essays: [], draft: null });
 const valid = d => d && d.v === 1 && Number.isFinite(d.pts) && ['days', 'items', 'done', 'tests'].every(k => d[k] && typeof d[k] === 'object' && !Array.isArray(d[k]));
 let S = fresh(), saves = true;
-try { const d = JSON.parse(localStorage.getItem(KEY)); if (valid(d)) S = d } catch { }
+try { const d = JSON.parse(localStorage.getItem(KEY)); if (valid(d)) S = { ...fresh(), ...d } } catch { }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); saves = true } catch { saves = false } };
 const now = () => L.today();
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0;[a[i], a[j]] = [a[j], a[i]] } return a };
@@ -14,19 +14,23 @@ const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls)
 const btn = (cls, html, fn) => { const b = el('button', cls, html); b.type = 'button'; b.onclick = fn; return b };
 const nice = d => new Date(d + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 const power = l => L.strength(qs(l).map(q => q.id), S.items, S.done[l.id], now());
+const usable = q => q.t != 'own' || !!(S.live[q.n] || '').trim();
+const CORE = LESSONS.filter(l => l.k != 5);
 const learnt = () => LESSONS.filter(l => S.done[l.id]);
-const due = () => learnt().flatMap(qs).filter(q => S.items[q.id] && S.items[q.id].due <= now()).sort((a, b) => S.items[a.id].box - S.items[b.id].box);
+const due = () => learnt().flatMap(qs).filter(q => usable(q) && S.items[q.id] && S.items[q.id].due <= now()).sort((a, b) => S.items[a.id].box - S.items[b.id].box);
 const passed = k => S.tests[k] && S.tests[k].best >= 80;
-const units = () => TOPICS.flatMap(t => [...t.lessons.filter(l => !S.done[l.id]).map(l => ({ id: l.id, text: l.id + ' ' + l.title, ready: !!l.steps })), ...passed(t.k) ? [] : [{ test: t.k, text: 'Test: ' + t.name, ready: t.lessons.every(l => l.steps) }]]);
+const units = () => TOPICS.filter(t => !t.opt).flatMap(t => [...t.lessons.filter(l => !S.done[l.id]).map(l => ({ id: l.id, text: l.id + ' ' + l.title, ready: !!l.steps })), ...passed(t.k) ? [] : [{ test: t.k, text: 'Test: ' + t.name, ready: t.lessons.every(l => l.steps) }]]);
+const writing = makeWriting({ el, btn, app, S: () => S, save, now, page, nice, L });
 const doneToday = () => Object.values(S.done).includes(now()) || Object.values(S.tests).some(t => t.date === now() && t.best >= 80);
 const PACE = { on: 'On pace', full: 'On pace, with some two-lesson days', tight: 'Tight. Do topics 1 and 3 first', late: 'Learning time is over. Fit in what you can', done: 'Everything covered' };
 
 /* The building: one storey per topic, one bay per lesson */
 function building(fresh) {
-  const W = [[20, 280], [44, 256], [20, 216], [88, 176]];
-  let o = `<defs><pattern id="h" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V9" stroke="#000" stroke-width="3"/></pattern></defs><path d="M0 312H320V332H0z" fill="url(#h)"/><path d="M0 312H320" stroke="#000" stroke-width="7"/>`, up = '';
+  const W = [[20, 280], [44, 256], [20, 216], [88, 176], [70, 180]], deep = LESSONS.some(l => l.k == 5 && S.done[l.id]);
+  let o = `<defs><pattern id="h" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V9" stroke="#000" stroke-width="3"/></pattern></defs><path d="M0 312H320V${deep ? 398 : 332}H0z" fill="url(#h)"/><path d="M0 312H320" stroke="#000" stroke-width="7"/>`;
   TOPICS.forEach((t, i) => {
-    const [x, w] = W[i], b = 309 - i * 72, y = b - 72, n = t.lessons.length, p = t.lessons.map(power), started = p.some(Boolean), bw = w / n;
+    const [x, w] = W[i], b = t.opt ? 389 : 309 - i * 72, y = b - 72, n = t.lessons.length, p = t.lessons.map(power), started = p.some(Boolean), bw = w / n;
+    if (t.opt) { if (!started) return; o += `<rect x="${x}" y="${y}" width="${w}" height="72" fill="#fff"/>` }
     if (!started) { o += `<rect x="${x + 2}" y="${y + 2}" width="${w - 4}" height="68" fill="#fff" stroke="#000" stroke-width="2.5" stroke-dasharray="3 7"/><text x="${x + 14}" y="${y + 43}" font-size="19" font-weight="800" fill="#555" style="font-stretch:75%">${t.name}</text>`; return }
     o += `<rect x="${x}" y="${y}" width="${w}" height="24"/><text x="${x + 8}" y="${y + 18}" font-size="16" font-weight="900" fill="#fff" style="font-stretch:80%">${t.name}</text>` + (passed(t.k) ? `<text x="${x + w - 8}" y="${y + 18}" text-anchor="end" font-size="13" font-weight="800" fill="#d4ff00">Signed off</text>` : '');
     p.forEach((v, j) => {
@@ -37,11 +41,11 @@ function building(fresh) {
       o += `<g class="${fresh === t.lessons[j].id ? 'new' : ''}">${g}</g>`;
     });
   });
-  return `<svg viewBox="-4 16 328 316" role="img" aria-label="Your building. ${TOPICS.map(t => t.name + ': ' + t.lessons.filter(l => power(l) == 2).length + ' of ' + t.lessons.length + ' solid').join('. ')}">${o}</svg>`;
+  return `<svg viewBox="-4 16 328 ${deep ? 382 : 316}" role="img" aria-label="Your building. ${TOPICS.map(t => t.name + ': ' + t.lessons.filter(l => power(l) == 2).length + ' of ' + t.lessons.length + ' solid').join('. ')}">${o}</svg>`;
 }
 
 /* Tabs */
-const TABS = { Home: home, Lessons: lessons, Plan: planPage, Progress: progress };
+const TABS = { Home: home, Lessons: lessons, Write: m => writing.list(m), Plan: planPage, Progress: progress };
 let tab = 'Home';
 function page(name) {
   tab = name; app.replaceChildren(); const m = el('main'); app.append(m); TABS[name](m);
@@ -51,43 +55,46 @@ function levelBar() { const v = L.level(S.pts); return `<div class="xp" role="im
 function home(m) {
   const v = L.level(S.pts), st = L.streak(S.days, now()), d = due(), u = units().find(x => x.ready), left = L.diff(now(), '2027-01-25');
   m.append(el('div', 'row', `<h1>Level ${v.n}</h1><span>${st.n} day streak</span>`), el('div', '', levelBar()), el('div', 'draw', building()));
-  m.append(el('p', '', left > 0 ? `<b>${left} day${left == 1 ? '' : 's'} to go.</b> ${PACE[L.plan(units(), now(), doneToday()).pace]}.` : 'The assessment is open. Good luck.'));
+  m.append(el('p', '', left > 0 ? `<b>${left} day${left == 1 ? '' : 's'} to go.</b> ${PACE[L.plan(units(), now(), doneToday()).pace]}.` : left == 0 ? '<b>Exam day.</b> It opens at 10:00 on Blackboard. Good luck.' : 'The exam is over. Well done.'));
   const start = u && (() => u.test ? test(u.test) : lesson(u.id)), rev = d.length >= 1;
   const R = c => btn('go' + c, `<span>Review ${d.length > 12 ? '12 of ' : ''}${d.length} due</span><span>${Math.max(1, Math.round(Math.min(d.length, 12) / 3))} min</span>`, review);
   if (rev && (d.length >= 6 || doneToday() || !u)) { m.append(R('')); if (u) m.append(btn('go w', `<span>${u.text}</span>`, start)) }
   else if (u) { m.append(btn('go', `<span>${u.text}</span><span>${u.test ? '5' : '4'} min</span>`, start)); if (rev) m.append(R(' w')) }
   else if (learnt().length) m.append(btn('go', '<span>Mixed test</span><span>4 min</span>', () => test(0)));
+  const w = writing.tasks().find(x => x.d == now()); if (w) m.append(btn('go w', `<span>${w.text}</span>`, () => writing.open(w.ks)));
   if (!saves) m.append(el('p', 'sm', 'This browser is blocking storage, so progress will be lost when you close the page.'));
 }
 function lessons(m) {
   m.append(el('h1', '', 'Lessons'));
   const n = learnt().length;
   if (n) m.append(btn('go', `<span>Mixed test</span><span>everything so far</span>`, () => test(0)));
+  const sk = learnt().flatMap(qs).filter(q => q.t == 'sketch'); if (sk.length) m.append(btn('go w', `<span>Sketch drill</span><span>${sk.length}</span>`, () => run('Sketch drill', shuffle(sk), 'review')));
   TOPICS.forEach(t => {
-    m.append(el('h2', '', t.name)); const g = el('div', 'list');
-    t.lessons.forEach(l => { const p = power(l), b = btn('s' + p, `<b>${l.id}</b><span>${l.title}</span><span class="st">${l.steps ? ['New', 'Shaky', 'Solid'][p] : 'Not built yet'}</span>`, () => lesson(l.id)); b.disabled = !l.steps; g.append(b) });
-    if (t.lessons[0].steps) { const r = S.tests[t.k]; g.append(btn(passed(t.k) ? 's2' : '', `<b>Test</b><span>12 questions, 80% to pass</span><span class="st">${r ? 'Best ' + r.best + '%' : ''}</span>`, () => test(t.k))) }
+    m.append(el('h2', '', t.name)); if (t.opt) m.append(el('p', 'sm', 'Optional. Not in the exam topics, but good for making links.')); const g = el('div', 'list');
+    t.lessons.forEach(l => { const p = power(l), b = btn('s' + p, `<b>${l.id}</b><span>${l.title}</span><span class="st">${['New', 'Shaky', 'Solid'][p]}</span>`, () => lesson(l.id)); g.append(b) });
+    { const r = S.tests[t.k], own = t.k == 4 && t.lessons.some(l => !S.done[l.id]), b = btn(passed(t.k) ? 's2' : '', `<b>Test</b><span>${own ? 'Opens when your notes are in' : '80% to pass'}</span><span class="st">${r ? 'Best ' + r.best + '%' : ''}</span>`, () => test(t.k)); b.disabled = own; g.append(b) }
     m.append(g);
   });
 }
-const FINAL = [['2027-01-18', 'Mixed test, then clear the scaffolding'], ['2027-01-19', 'Timed full answer: topic 1'], ['2027-01-20', 'Shaky items, 5-minute plan on topic 2'], ['2027-01-21', 'Timed full answer: topic 3'], ['2027-01-22', 'Sketch every diagram, plan topic 4'], ['2027-01-23', 'Timed full answer: topic 2 or 4'], ['2027-01-24', 'Light mixed test, then stop'], ['2027-01-25', 'Assessment opens at 10:00']];
+const FINAL = [['2027-01-18', 'Mixed test, then clear the scaffolding'], ['2027-01-20', 'Practise your shaky questions'], ['2027-01-22', 'Sketch drill'], ['2027-01-24', 'Light mixed test, then stop'], ['2027-01-25', '<b>Exam, 10:00 on Blackboard.</b> Answer 2 of 4']];
 function planPage(m) {
   const p = L.plan(units(), now(), doneToday()), rows = {};
   for (const d in p.rows) rows[d] = p.rows[d].map(u => u.text);
   FINAL.forEach(([d, t]) => { if (d >= now()) (rows[d] = rows[d] || []).push(t) });
+  writing.tasks().forEach(w => (rows[w.d] = rows[w.d] || []).push(w.text));
   if (!rows[now()] && now() <= L.END) rows[now()] = [doneToday() ? 'Done for today. Reviews if you fancy it' : 'Reviews'];
   m.append(el('h1', '', 'Plan'), el('p', '', `<b>${PACE[p.pace]}.</b> The plan moves by itself if you miss a day or get ahead.`));
   const g = el('div'); Object.keys(rows).sort().forEach(d => g.append(el('div', 'day' + (d == now() ? ' now' : ''), `<b>${d == now() ? 'Today' : nice(d)}</b><span>${rows[d].join('<br>')}</span>`))); m.append(g);
 }
 function progress(m) {
-  const p = LESSONS.map(power), c = v => p.filter(x => x == v).length, st = L.streak(S.days, now());
+  const p = CORE.map(power), c = v => p.filter(x => x == v).length, st = L.streak(S.days, now());
   m.append(el('h1', '', 'Progress'), el('div', 'big3', `<div><b>${c(2)}</b>solid</div><div><b>${c(1)}</b>shaky</div><div><b>${c(0)}</b>to learn</div>`));
   m.append(el('p', '', `${S.pts} points, level ${L.level(S.pts).n}. ${st.n} day streak. ${st.skip ? 'Your free skip for this week is unused.' : 'You have used this week\'s free skip.'}`));
-  const bad = learnt().flatMap(l => qs(l).filter(q => L.weak(S.items[q.id], now())));
+  const bad = learnt().flatMap(l => qs(l).filter(q => usable(q) && L.weak(S.items[q.id], now())));
   m.append(el('h2', '', 'Needs work'));
   if (bad.length) { bad.slice(0, 8).forEach(q => m.append(el('p', 'sm', q.id.slice(0, 3) + ' ' + (q.t == 'spot' ? 'Find the mistake: ' + q.parts.join(' ') : q.q)))); m.append(btn('go', `<span>Practise these</span><span>${Math.min(bad.length, 12)}</span>`, () => run('Practice', bad.slice(0, 12), 'review'))) }
   else m.append(el('p', 'sm', learnt().length ? 'Nothing shaky right now.' : 'Anything you get wrong will show up here.'));
-  m.append(el('h2', '', 'Backup'), el('p', 'sm', 'Progress is kept only on this device. Save a file now and then, or to move between your phone and laptop.'));
+  m.append(el('h2', '', 'Backup'), el('p', 'sm', 'Progress, live project notes and practice answers are kept only on this device. Save a file now and then, or to move between your phone and laptop.'));
   const msg = el('p', 'sm'); msg.setAttribute('role', 'status');
   m.append(btn('', 'Save a backup', async () => {
     const name = `mpl-backup-${now()}.json`, f = new File([JSON.stringify(S)], name, { type: 'application/json' });
@@ -99,7 +106,7 @@ function progress(m) {
     let d; try { d = JSON.parse(await inp.files[0].text()) } catch { } inp.value = '';
     if (!valid(d)) { msg.textContent = 'That file isn\'t a backup from this app. Nothing changed.'; return }
     msg.textContent = `Replace what is here (${S.pts} points) with the backup (${d.pts} points)?`;
-    msg.append(btn('go', 'Replace', () => { S = d; save(); page('Home') }));
+    msg.append(btn('go', 'Replace', () => { S = { ...fresh(), ...d }; save(); page('Home') }));
   };
   m.append(btn('', 'Load a backup', () => inp.click()), inp, msg);
 }
@@ -107,9 +114,9 @@ function progress(m) {
 /* Sessions */
 const lesson = id => { const l = LESSONS.find(x => x.id == id); run(l.title, l.steps, 'lesson', l) };
 const review = () => run('Review', due().slice(0, 12), 'review');
-const test = k => { const pool = LESSONS.filter(l => l.steps && (k ? l.k == k : S.done[l.id])).flatMap(qs); run(k ? 'Topic test' : 'Mixed test', shuffle(pool).slice(0, 12), 'test', k) };
+const test = k => { const pool = LESSONS.filter(l => l.steps && (k ? l.k == k : S.done[l.id])).flatMap(qs).filter(usable); run(k ? 'Topic test' : 'Mixed test', shuffle(pool).slice(0, 12), 'test', k) };
 function run(title, steps, mode, ref) {
-  const queue = [...steps], seen = {}, total = steps.filter(s => s.id).length; let i = 0, right = 0, pts = 0;
+  const queue = [...steps], seen = {}; let i = 0, right = 0, pts = 0;
   const lv = L.level(S.pts).n;
   const next = () => { i++; i < queue.length ? show() : finish() };
   function frame() {
@@ -117,10 +124,15 @@ function run(title, steps, mode, ref) {
     p.append(x, el('div', 'xp', `<i style="width:${i / queue.length * 100}%"></i>`)); const m = el('main', 'slide'); app.append(p, m); return m;
   }
   function show() {
-    const s = queue[i], m = frame();
+    const s = queue[i]; if (s.t == 'own' && !usable(s)) return next();
+    const m = frame(); if (s.note) return ask(s, m);
     if (!s.id) { m.append(el('div', 'card', `<h1>${s.h}</h1><p>${s.p}</p>${s.s ? `<p class="src">From: ${s.s}</p>` : ''}`)); const b = btn('go', '<span>Got it</span>', next); m.append(b); b.focus({ preventScroll: true }); return }
     m.append(el('p', 'ask', s.q)); let over = false;
     ASK[s.t](s, m, ok => { if (over) return; over = true; feedback(s, m, ok) });
+  }
+  function ask(s, m) { // the learner's own notes, kept on the device
+    m.append(el('p', 'ask', s.q), el('p', 'sm', s.tip)); const a = el('textarea'); a.rows = 6; a.value = S.live[s.note] || ''; a.setAttribute('aria-label', s.q);
+    const b = btn('go', '', next), n = () => b.innerHTML = a.value.trim() ? '<span>Save and carry on</span>' : '<span>Skip for now</span>'; a.oninput = () => { S.live[s.note] = a.value; save(); n() }; n(); m.append(a, b);
   }
   function feedback(s, m, ok) {
     m.querySelectorAll('button,input').forEach(b => b.disabled = true);
@@ -140,8 +152,9 @@ function run(title, steps, mode, ref) {
     app.append(f); m.scrollTop = m.scrollHeight; b.focus({ preventScroll: true });
   }
   function finish() {
-    const pc = Math.round(right / total * 100); let head = 'Done', text = `${right} of ${total} right first time.`, grew;
-    if (mode == 'lesson') { if (!S.done[ref.id]) { S.done[ref.id] = now(); pts += 20; S.pts += 20 } grew = ref.id; head = power(ref) == 2 ? 'Built' : 'Scaffolding up'; if (power(ref) == 1) text += ' The shaky ones come back tomorrow.' }
+    const total = Object.keys(seen).length, pc = Math.round(right / (total || 1) * 100), gaps = steps.filter(s => s.note && !(S.live[s.note] || '').trim()).length; let head = 'Done', text = `${right} of ${total} right first time.`, grew;
+    if (gaps) { head = 'Saved'; text = `${gaps} still to fill in. Come back when you have a minute.` }
+    else if (mode == 'lesson') { if (!S.done[ref.id]) { S.done[ref.id] = now(); pts += 20; S.pts += 20 } grew = ref.id; head = power(ref) == 2 ? 'Built' : 'Scaffolding up'; if (power(ref) == 1) text += ' The shaky ones come back tomorrow.' }
     if (mode == 'test') {
       if (ref) { const o = S.tests[ref]; const pass = pc >= 80; if (pass && !passed(ref)) { pts += 50; S.pts += 50 } S.tests[ref] = { best: Math.max(pc, o ? o.best : 0), date: o && o.best >= 80 ? o.date : now() }; head = pass ? 'Signed off' : pc + '%'; text += pass ? '' : ' You need 80% to sign off this storey.' } else head = pc + '%';
     }
@@ -183,6 +196,11 @@ const ASK = {
     };
     A.forEach((a, r) => { const x = btn('', s.pairs[a][0], () => tap(x, a, 0)), y = btn('', s.pairs[B[r]][1], () => tap(y, B[r], 1)); g.append(x, y) }); m.append(g);
   },
+  own(s, m, done) {
+    const b = btn('go', '<span>Show my notes</span>', () => {
+      b.remove(); const t = el('p', 'mine pre'); t.textContent = S.live[s.n]; const g = el('div', 'opts two'); g.append(btn('', 'I missed some', () => done(false)), btn('', 'I had it', () => done(true))); m.append(t, g);
+    }); m.append(b);
+  },
   sketch(s, m, done) {
     const b = btn('go', '<span>Show the answer</span>', () => {
       b.remove(); m.querySelector('.ask').style.margin = 0; m.append(el('div', '', DIAGRAMS[s.d]), el('p', '', 'Tick what you had.'));
@@ -191,7 +209,7 @@ const ASK = {
     }); m.append(b);
   }
 };
-document.addEventListener('visibilitychange', () => { if (!document.hidden && app.querySelector('nav')) page(tab) });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && app.querySelector('nav') && tab != 'Progress') page(tab) });
 page('Home');
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
