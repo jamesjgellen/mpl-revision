@@ -5,14 +5,14 @@ const makeWriting = ({ el, btn, app, S, save, now, page, nice, L }) => {
   const words = t => (t.match(/\S+/g) || []).length;
   const done = (mode, ks) => S().essays.some(e => e.mode == mode && Q(e.q) && ks.includes(Q(e.q).k));
   const tasks = () => L.writing(WRITE_PLAN.filter(([, m, ks]) => !done(m, ks)), now(), S().essays.some(e => e.date == now()))
-    .map(([d, m, ks]) => ({ d, m, ks, text: (m == 'plan' ? '5-minute plan: ' : 'Timed answer: ') + ks.map(topic).join(' or ') }));
+    .map(([d, m, ks]) => ({ d, m, ks, text: (m == 'plan' ? '5-minute plan: ' : 'Full answer: ') + ks.map(topic).join(' or ') }));
   function screen(leave) {
     app.replaceChildren(); const p = el('div', 'prog'), x = btn('', '&times;', leave); x.setAttribute('aria-label', 'Leave writing');
     const m = el('main', 'slide'); p.append(x); app.append(p, m); return [m, p];
   }
   const back = () => page('Write');
   function list(m) {
-    m.append(el('h1', '', 'Write'), el('p', '', 'In the exam you answer 2 of 4 questions, about 500 to 750 words each. These are practice questions made for this app, not past papers.'));
+    m.append(el('h1', '', 'Write'), el('p', '', 'In the exam you answer 2 of 4 questions, about 500 to 750 words each, and you have 24 hours. So practise good plans and strong evidence, not speed. These questions were made for this app. They are not past papers.'));
     const D = S().draft; if (D && Q(D.q)) m.append(btn('go', '<span>Carry on writing</span>', write));
     TOPICS.filter(t => !t.opt).forEach(t => { m.append(el('h2', '', t.name)); const g = el('div', 'list'); WRITING.filter(w => w.k == t.k).forEach(w => g.append(btn('', `<span>${w.q}</span>`, () => choose(w.id)))); m.append(g) });
     if (S().essays.length) {
@@ -22,14 +22,14 @@ const makeWriting = ({ el, btn, app, S, save, now, page, nice, L }) => {
   }
   function choose(id) {
     const w = Q(id), [m] = screen(back); m.append(el('p', 'ask', w.q));
-    const mins = S().mins || 45, seg = el('div', 'seg');
-    [30, 45, 60].forEach(n => { const b = btn('', n + ' min', () => { S().mins = n; save(); choose(id) }); b.setAttribute('aria-pressed', n == mins); seg.append(b) });
+    const mins = [60, 90, 120].includes(S().mins) ? S().mins : 90, seg = el('div', 'seg');
+    [60, 90, 120].forEach(n => { const b = btn('', n + ' min', () => { S().mins = n; save(); choose(id) }); b.setAttribute('aria-pressed', n == mins); seg.append(b) });
     const start = (mode, n) => () => {
       if (S().draft && S().draft.text.some(t => t.trim()) && !m.dataset.sure) { m.dataset.sure = 1; note.textContent = 'You have an unfinished answer. Starting this one replaces it. Tap again to go ahead.'; return }
       S().draft = { q: id, mode, end: Date.now() + n * 6e4, text: mode == 'plan' ? ['', '', '', ''] : [''] }; save(); write();
     };
     const note = el('p', 'sm'); note.setAttribute('role', 'status');
-    m.append(note, btn('go', '<span>Plan it</span><span>5 min</span>', start('plan', 5)), btn('go w', `<span>Full answer</span><span>${mins} min</span>`, start('full', mins)), el('p', 'sm', 'Time for the full answer. Match it to what you expect in the exam.'), seg);
+    m.append(note, btn('go', '<span>Plan it</span><span>5 min</span>', start('plan', 5)), btn('go w', `<span>Full answer</span><span>${mins} min</span>`, start('full', mins)), el('p', 'sm', 'A first draft. The clock is only there to keep you moving. You will have far longer on the day.'), seg);
   }
   function write() {
     const D = S().draft, w = Q(D.q), [m, p] = screen(back), clock = el('b', 'clock'); clock.setAttribute('role', 'timer'); p.append(clock);

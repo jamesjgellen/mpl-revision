@@ -55,7 +55,8 @@ function levelBar() { const v = L.level(S.pts); return `<div class="xp" role="im
 function home(m) {
   const v = L.level(S.pts), st = L.streak(S.days, now()), d = due(), u = units().find(x => x.ready), left = L.diff(now(), '2027-01-25');
   m.append(el('div', 'row', `<h1>Level ${v.n}</h1><span>${st.n} day streak</span>`), el('div', '', levelBar()), el('div', 'draw', building()));
-  m.append(el('p', '', left > 0 ? `<b>${left} day${left == 1 ? '' : 's'} to go.</b> ${PACE[L.plan(units(), now(), doneToday()).pace]}.` : left == 0 ? '<b>Exam day.</b> It opens at 10:00 on Blackboard. Good luck.' : 'The exam is over. Well done.'));
+  m.append(el('p', '', left > 0 ? `<b>${left} day${left == 1 ? '' : 's'} to go.</b> ${PACE[L.plan(units(), now(), doneToday()).pace]}.` : left == 0 ? '<b>Exam day.</b> It opens at 10:00 on Blackboard and you have 24 hours.' : left == -1 ? '<b>Last stretch.</b> Your 24 hours end this morning. Check your exact deadline on Blackboard.' : 'The exam is over. Well done.'));
+  if (left <= 1 && left >= -1) m.append(btn('go', '<span>Exam-day plan</span>', examDay), btn('go w', '<span>Fact sheet</span>', facts));
   const start = u && (() => u.test ? test(u.test) : lesson(u.id)), rev = d.length >= 1;
   const R = c => btn('go' + c, `<span>Review ${d.length > 12 ? '12 of ' : ''}${d.length} due</span><span>${Math.max(1, Math.round(Math.min(d.length, 12) / 3))} min</span>`, review);
   if (rev && (d.length >= 6 || doneToday() || !u)) { m.append(R('')); if (u) m.append(btn('go w', `<span>${u.text}</span>`, start)) }
@@ -65,7 +66,7 @@ function home(m) {
   if (!saves) m.append(el('p', 'sm', 'This browser is blocking storage, so progress will be lost when you close the page.'));
 }
 function lessons(m) {
-  m.append(el('h1', '', 'Lessons'));
+  m.append(el('h1', '', 'Lessons'), btn('go w', '<span>Fact sheet</span><span>with sources</span>', facts));
   const n = learnt().length;
   if (n) m.append(btn('go', `<span>Mixed test</span><span>everything so far</span>`, () => test(0)));
   const sk = learnt().flatMap(qs).filter(q => q.t == 'sketch'); if (sk.length) m.append(btn('go w', `<span>Sketch drill</span><span>${sk.length}</span>`, () => run('Sketch drill', shuffle(sk), 'review')));
@@ -76,14 +77,31 @@ function lessons(m) {
     m.append(g);
   });
 }
-const FINAL = [['2027-01-18', 'Mixed test, then clear the scaffolding'], ['2027-01-20', 'Practise your shaky questions'], ['2027-01-22', 'Sketch drill'], ['2027-01-24', 'Light mixed test, then stop'], ['2027-01-25', '<b>Exam, 10:00 on Blackboard.</b> Answer 2 of 4']];
+const reader = title => {
+  app.replaceChildren(); const p = el('div', 'prog'), x = btn('', '&times;', () => page(tab)), m = el('main', 'slide'); x.setAttribute('aria-label', 'Close ' + title); p.append(x); app.append(p, m); m.append(el('h1', '', title)); return m;
+};
+// Suggested timings, starting when the exam opens
+const EXAM = [['10:00', 'Read all four questions twice. Pick the two you have most to say about.'], ['10:30', 'Plan both answers: lecture points, evidence, links, diagram.'], ['11:30', 'Break, then write the first draft of answer one.'], ['14:00', 'Eat. Write the first draft of answer two.'], ['16:30', 'Draw one clear, labelled diagram for each answer.'], ['17:30', 'Check each fact against its source, and add references.'], ['19:00', 'Stop. Eat, rest and sleep properly.'], ['Tue 08:00', 'Read both aloud. Fix, trim to the word limit, check the diagrams.'], ['Tue 09:00', 'Submit, with time to spare. Open the uploaded file to check it.']];
+function examDay() {
+  const m = reader('Exam day'), g = el('div'); m.append(el('p', '', 'You have 24 hours, so there is no rush. These times are a suggestion. Your real deadline is the one on Blackboard.'));
+  EXAM.forEach(([t, d]) => g.append(el('div', 'day', `<b>${t}</b><span>${d}</span>`))); m.append(g, el('p', 'sm', 'Check the rules on the exam page for what you may use and how to reference it. Put everything in your own words.'));
+}
+function facts() {
+  const m = reader('Fact sheet'); m.append(el('p', '', 'Every key point in the app, with where it came from. Go to the source itself before you reference it.'));
+  const i = el('input'); i.type = 'text'; i.placeholder = 'Search'; i.setAttribute('aria-label', 'Search the fact sheet'); const g = el('div'), none = el('p', 'sm', 'Nothing matches that.'); none.hidden = true; m.append(i, g, none);
+  TOPICS.filter(t => t.k != 4).forEach(t => { const s = el('section'); s.append(el('h2', '', t.name)); t.lessons.forEach(l => l.steps.filter(c => c.h).forEach(c => s.append(el('div', 'fact', `<b>${c.h}</b><p>${c.p}</p>${c.s ? `<p class="sm">From: ${c.s}. Lesson ${l.id}</p>` : ''}`)))); g.append(s) });
+  const own = TOPICS.find(t => t.k == 4).lessons.flatMap(l => l.steps).filter(c => c.note && (S.live[c.note] || '').trim());
+  if (own.length) { const s = el('section'); s.append(el('h2', '', 'Your live project')); own.forEach(c => { const d = el('div', 'fact', `<b>${c.q}</b>`), p = el('p', 'pre'); p.textContent = S.live[c.note]; d.append(p); s.append(d) }); g.append(s) }
+  i.oninput = () => { const v = i.value.trim().toLowerCase(); let any = false; g.querySelectorAll('section').forEach(s => { let n = 0; s.querySelectorAll('.fact').forEach(f => { f.hidden = !f.textContent.toLowerCase().includes(v); n += !f.hidden }); s.hidden = !n; any = any || n > 0 }); none.hidden = any };
+}
+const FINAL = [['2027-01-18', 'Mixed test, then clear the scaffolding'], ['2027-01-20', 'Practise your shaky questions'], ['2027-01-22', 'Sketch drill'], ['2027-01-24', 'Light mixed test, then stop'], ['2027-01-25', '<b>Exam opens, 10:00 on Blackboard.</b> Answer 2 of 4. You have 24 hours']];
 function planPage(m) {
   const p = L.plan(units(), now(), doneToday()), rows = {};
   for (const d in p.rows) rows[d] = p.rows[d].map(u => u.text);
   FINAL.forEach(([d, t]) => { if (d >= now()) (rows[d] = rows[d] || []).push(t) });
   writing.tasks().forEach(w => (rows[w.d] = rows[w.d] || []).push(w.text));
   if (!rows[now()] && now() <= L.END) rows[now()] = [doneToday() ? 'Done for today. Reviews if you fancy it' : 'Reviews'];
-  m.append(el('h1', '', 'Plan'), el('p', '', `<b>${PACE[p.pace]}.</b> The plan moves by itself if you miss a day or get ahead.`));
+  m.append(el('h1', '', 'Plan'), el('p', '', `<b>${PACE[p.pace]}.</b> The plan moves by itself if you miss a day or get ahead.`), btn('go w', '<span>Exam-day plan</span>', examDay));
   const g = el('div'); Object.keys(rows).sort().forEach(d => g.append(el('div', 'day' + (d == now() ? ' now' : ''), `<b>${d == now() ? 'Today' : nice(d)}</b><span>${rows[d].join('<br>')}</span>`))); m.append(g);
 }
 function progress(m) {

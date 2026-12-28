@@ -1,5 +1,5 @@
 // Fresh files when online, saved copies when offline or on a slow connection.
-const CACHE = 'mpl-2', FONT = 'https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap';
+const CACHE = 'mpl-3', FONT = 'https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap';
 const FILES = ['./', 'index.html', 'style.css', 'content.js', 'fees.js', 'future.js', 'writing.js', 'write.js', 'logic.js', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 async function fonts(c) { // save the typeface too, so it works offline from the first visit
   const r = await fetch(FONT); await c.put(FONT, r.clone());
